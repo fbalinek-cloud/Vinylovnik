@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vinylovník</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Layout: horní lišta se stavem sběru, záložky, pod nimi souhrn → detail. Brick-žlutá jen jako akcent pro „akce“, sémantické barvy zvlášť. */
+:root{
+  --bg:#F2F3F5; --surface:#FFFFFF; --ink:#141A26; --muted:#556072; --line:#DDE1E7;
+  --accent:#F2B705; --accent-ink:#141A26; --navy:#1B2A4A;
+  --good:#127A45; --good-bg:#E2F4EA; --mid:#1F4FD1; --mid-bg:#E6EDFD; --warn:#8A4108; --warn-bg:#FDEEDF; --neutral-bg:#EEF0F3;
+  --font-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F131B; --surface:#171D29; --ink:#E9EDF4; --muted:#A3ADBD; --line:#2A3242;
+    --accent:#F5C62E; --accent-ink:#141A26; --navy:#0B1222;
+    --good:#5FD39A; --good-bg:#16372A; --mid:#8DB0FF; --mid-bg:#1C2A4D; --warn:#FFB37A; --warn-bg:#3A2616; --neutral-bg:#222A38;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F131B; --surface:#171D29; --ink:#E9EDF4; --muted:#A3ADBD; --line:#2A3242;
+  --accent:#F5C62E; --accent-ink:#141A26; --navy:#0B1222;
+  --good:#5FD39A; --good-bg:#16372A; --mid:#8DB0FF; --mid-bg:#1C2A4D; --warn:#FFB37A; --warn-bg:#3A2616; --neutral-bg:#222A38;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45}
+a{color:var(--mid)}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+.top{background:var(--navy);color:#fff;padding:14px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:26px;font-weight:700}
+.brand small{display:block;color:#B9C3D6;font-family:var(--font-body);font-size:12px;font-weight:500;letter-spacing:0}
+.scanline{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:#C9D1E0;margin-left:auto;align-items:center}
+.scanline b{color:#fff;font-weight:600}
+.btn{min-height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost-dark{background:transparent;color:#fff;border-color:#3A4C70}
+.btn.small{min-height:32px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:default}
+
+nav.tabs{display:flex;gap:4px;padding:0 clamp(16px,4vw,40px);background:var(--navy);overflow-x:auto}
+nav.tabs a{color:#C9D1E0;text-decoration:none;padding:10px 14px;border-radius:9px 9px 0 0;font-weight:600;white-space:nowrap;display:flex;gap:8px;align-items:center}
+nav.tabs a[aria-current="page"]{background:var(--bg);color:var(--ink)}
+.count{min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+
+main{padding:22px clamp(16px,4vw,40px) 48px;display:flex;flex-direction:column;gap:20px;max-width:1400px;margin:0 auto}
+.banner{border-radius:12px;padding:14px 16px;background:var(--warn-bg);color:var(--warn);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.banner.info{background:var(--mid-bg);color:var(--mid)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi span{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.kpi b{font-family:var(--font-display);font-size:30px;font-weight:700}
+.kpi small{color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{font-size:21px;margin-bottom:10px}
+.filters{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.group > label,.group > span{font-size:12.5px;font-weight:600;color:var(--muted);margin-right:2px}
+.chip{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:13.5px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+input[type=text],input[type=number],select{min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px}
+input[type=search]{min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px;min-width:180px}
+
+.list{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto auto;gap:14px;align-items:center;padding:12px 4px;border-top:1px solid var(--line)}
+.row:first-child{border-top:none}
+.tile{width:64px;height:48px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:500;font-size:14px}
+.title{font-weight:600}
+.meta{color:var(--muted);font-size:13px}
+.price{text-align:right;font-family:var(--font-display);font-size:22px;font-weight:700;white-space:nowrap}
+.price small{display:block;font-family:var(--font-body);font-size:12px;color:var(--muted);font-weight:400}
+.pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--neutral-bg);color:var(--ink)}
+.pill.good{background:var(--good-bg);color:var(--good)} .pill.mid{background:var(--mid-bg);color:var(--mid)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.limit{background:var(--accent);color:var(--accent-ink)}
+.score{width:52px;height:52px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:19px;line-height:1}
+.score small{font-family:var(--font-body);font-size:9px;font-weight:600;letter-spacing:.06em;margin-top:2px}
+.score.good{background:var(--good-bg);color:var(--good)} .score.mid{background:var(--mid-bg);color:var(--mid)} .score.neutral{background:var(--neutral-bg);color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.setcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.setcard header{display:flex;gap:12px;align-items:flex-start}
+.setcard h3{font-size:19px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv div{background:var(--bg);border-radius:9px;padding:8px}
+.kv span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kv b{font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bar{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.bar i{display:block;height:6px;border-radius:9px;background:var(--neutral-bg);overflow:hidden}
+.bar i b{display:block;height:100%;background:var(--mid)}
+details.offers summary{cursor:pointer;font-weight:600;color:var(--mid)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:8px 10px}
+td{padding:9px 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+form.inline{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+form.inline .field{display:flex;flex-direction:column;gap:4px}
+form.inline label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);max-width:70ch}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:9}
+.srcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.src{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface)}
+.src h3{font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot.on{background:var(--good)} .dot.off{background:var(--muted)}
+@media (max-width:720px){
+  .row{grid-template-columns:52px minmax(0,1fr) auto;grid-template-areas:"t m p" "t s sc"}
+  .row .tile{grid-area:t;width:52px;height:44px;font-size:12px}
+  .row .info{grid-area:m} .row .price{grid-area:p}
+  .row .pills{grid-area:s;justify-content:flex-start}
+  .row .sc{grid-area:sc;justify-content:flex-end}
+  .row .score{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#1b1b1f" stroke="#F2B705" stroke-width="1.5"/><circle cx="16" cy="16" r="10" fill="none" stroke="#3a3a42" stroke-width="1"/><circle cx="16" cy="16" r="7" fill="none" stroke="#3a3a42" stroke-width="1"/><circle cx="16" cy="16" r="4.5" fill="#F2B705"/><circle cx="16" cy="16" r="1.2" fill="#1b1b1f"/></svg>
+    <h1>Vinylovník<small>LP desky z CZ, SK a PL</small></h1>
+  </div>
+  <div class="scanline" id="scanline"><span>Načítám stav sběru…</span></div>
+  <button class="btn ghost-dark small" id="refresh" type="button">Obnovit data</button>
+</div>
+<nav class="tabs" aria-label="Sekce">
+  <a href="#desky" data-tab="desky">💿 Desky <span class="count" id="c-vinyl">–</span></a>
+  <a href="#zdroje" data-tab="zdroje">Zdroje</a>
+</nav>
+<main id="main">
+  <div class="banner info" id="boot">Načítám desky…</div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const PROJECT = "wdktujtgxkimwpfukftz";
+const SERVER = "Supabase";
+const SHIP_PL = 200; // odhad poštovného z Polska
+let mcp = true, DATA = null, busy = false;
+const API = "https://wdktujtgxkimwpfukftz.supabase.co/functions/v1/vinyl-api";
+let VKEY = "";
+(() => {
+  const m = location.hash.match(/^#k=([0-9a-f]{16,64})$/i);
+  if (m) { VKEY = m[1]; try { localStorage.setItem("vinyl-key", VKEY); } catch {} history.replaceState(null, "", location.pathname + location.search + "#desky"); }
+  else { try { VKEY = localStorage.getItem("vinyl-key") || ""; } catch {} }
+})();
+async function api(method, params, body){
+  if (!VKEY) throw { code: "no_key" };
+  let r;
+  try {
+    r = await fetch(API + (params ? "?" + new URLSearchParams(params) : ""), { method, headers: { "x-vinyl-key": VKEY, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  } catch { throw { code: "server_unavailable" }; }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 403) { throw { code: "bad_key" }; }
+  if (!r.ok) throw { code: "tool_error", message: j.error || ("HTTP " + r.status) };
+  return j;
+}
+const state = { src: new Set(["Bazoš","Bazoš SK","OLX PL","Vinted","E-shop","Briky"]), sealed: true, minDisc: -100, q: "", sort: "score", underOnly: false };
+
+const fmt = (n) => n == null ? "—" : Math.round(n).toLocaleString("cs-CZ") + " Kč";
+const pct = (n) => n == null ? "—" : (n > 0 ? "−" : "+") + Math.abs(Math.round(n)) + " %";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const COND = { novy_zapeceteny:"zapečetěný", novy_poskozena_krabice:"poškozená krabice", rozbaleny:"rozbalený", pouzity:"použitý", neuvedeno:"stav neuveden" };
+const scoreCls = (s) => s >= 7.5 ? "good" : s >= 6 ? "mid" : "neutral";
+const ago = (iso) => { if (!iso) return "—"; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "právě teď" : m < 60 ? `před ${m} min` : m < 1440 ? `před ${Math.round(m/60)} h` : `před ${Math.round(m/1440)} d`; };
+const daysTo = (d) => d ? Math.ceil((new Date(d) - Date.now()) / 86400000) : null;
+
+function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 3500); }
+
+let LAST_RAW = "";
+function parseSql(res){
+  const tryRows = (v) => Array.isArray(v) ? v : (Array.isArray(v?.result) ? v.result : (Array.isArray(v?.rows) ? v.rows : null));
+  let r = tryRows(res?.payload) ?? tryRows(res?.structuredContent);
+  if (r) return r;
+  let txt = res?.payload;
+  if (txt && typeof txt === "object") txt = typeof txt.result === "string" ? txt.result : (typeof txt.text === "string" ? txt.text : JSON.stringify(txt));
+  if (typeof txt !== "string" || !txt) txt = (res?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  if (/^\s*\{/.test(txt)) { try { const o = JSON.parse(txt); if (typeof o?.result === "string") txt = o.result; else if ((r = tryRows(o))) return r; } catch {} }
+  LAST_RAW = txt.slice(0, 160) + (txt.length > 160 ? " … (" + txt.length + " znaků)" : "");
+  // data jsou mezi POSLEDNÍ otevírací značkou před uzavírací značkou (úvodní věta značku zmiňuje taky)
+  let body = txt;
+  const end = txt.indexOf("</untrusted-data-");
+  if (end > 0) {
+    const opens = [...txt.slice(0, end).matchAll(/<untrusted-data-[^>]+>/g)];
+    const last = opens[opens.length - 1];
+    if (last) body = txt.slice(last.index + last[0].length, end);
+  }
+  const a = body.indexOf("["), b = body.lastIndexOf("]");
+  if (a >= 0 && b > a) body = body.slice(a, b + 1);
+  try { return JSON.parse(body); } catch { return null; }
+}
+
+async function sql(){ throw { code: "tool_error", message: "nepodporováno" }; }
+
+function errorBanner(e){
+  const code = e?.code;
+  if (code === "no_key" || code === "bad_key") return keyPrompt(code === "bad_key");
+  const map = {
+    server_unavailable: "Server teď neodpovídá. Zkus to za chvíli.",
+    tool_error: "Databáze vrátila chybu: " + (e?.message ?? ""),
+  };
+  const msg = map[code] ?? ("Data se nepodařilo načíst (" + (code ?? "neznámá chyba") + ").");
+  const b = document.createElement("div"); b.className = "banner"; b.id = "err";
+  b.innerHTML = `<span>${esc(msg)}</span>` + (code === "approval_required" || code === "server_unavailable" || code === "upstream_error" ? ` <button class="btn small" type="button" id="retry">Zkusit znovu</button>` : "");
+  document.getElementById("err")?.remove();
+  document.getElementById("main").prepend(b);
+  document.getElementById("retry")?.addEventListener("click", () => load());
+}
+
+const CMAP = { z: "novy_zapeceteny", k: "novy_poskozena_krabice", r: "rozbaleny", p: "pouzity", n: "neuvedeno" };
+function expand(raw){
+  const names = Object.fromEntries((raw.sets ?? []).map((s) => [s.num, s.name]));
+  raw.deals = (raw.d ?? []).map((r) => ({ set_num: r[0], name: names[r[0]] ?? ("Set " + r[0]), source: r[1], shop: r[2], price_czk: r[3], condition: CMAP[r[4]] ?? "neuvedeno",
+    location: r[5], url: r[6], first_seen: r[7], market_czk: r[8], discount_pct: r[9] == null ? null : Number(r[9]), score: r[10] == null ? null : Number(r[10]), under_limit: r[11], max_price_czk: r[12], title: r[13] }));
+  raw.generated_at = raw.g; delete raw.d;
+  return raw;
+}
+async function fetchMeta(){
+  const rows = await sql("select public.lego_app_data2(0) as d");
+  let d = rows?.[0]?.d;
+  if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = null; } }
+  if (!d) throw { code: "tool_error", message: "nečitelná odpověď. Diagnostika: " + (LAST_RAW || "prázdné") };
+  return expand(d);
+}
+async function fetchPage(off, lim){
+  const rows = await sql(`select public.lego_app_deals(${off}, ${lim}) as p`);
+  let p = rows?.[0]?.p;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch { p = null; } }
+  if (!Array.isArray(p)) throw { code: "tool_error", message: "nečitelná stránka nabídek. Diagnostika: " + (LAST_RAW || "prázdné") };
+  return expand({ sets: DATA.sets, d: p }).deals;
+}
+function setLoading(on, text){
+  const b = document.getElementById("refresh");
+  b.disabled = on; b.textContent = on ? (text ?? "Načítám…") : "Obnovit data";
+}
+async function load(){
+  if (!mcp || busy) return;
+  busy = true; setLoading(true);
+  try {
+    DATA = DATA ?? {};
+    await loadVinyl();
+    document.getElementById("err")?.remove();
+    try { localStorage.setItem("vinyl-cache1", JSON.stringify(DATA)); } catch {}
+  } catch (e) { errorBanner(e); }
+  finally { busy = false; setLoading(false); }
+}
+
+async function fetchLps(off, lim){
+  const rows = await sql(`select public.lego_lps_app(${off}, ${lim}) as l`);
+  let l = rows?.[0]?.l;
+  if (typeof l === "string") { try { l = JSON.parse(l); } catch { l = null; } }
+  if (!l || !Array.isArray(l.rows)) throw { code: "tool_error", message: "nečitelná data LPS. Diagnostika: " + (LAST_RAW || "prázdné") };
+  return l;
+}
+async function fetchVinyl(off, lim){
+  let v = await api("GET", { off, lim });
+  if (!v || !Array.isArray(v.rows)) throw { code: "tool_error", message: "nečitelná data desek. Diagnostika: " + (LAST_RAW || "prázdné") };
+  return v;
+}
+async function loadVinyl(){
+  setLoading(true, "Načítám desky…");
+  const first = await fetchVinyl(0, 50);
+  const v = { ...first, rows: first.rows.slice() };
+  DATA.vinyl = v; render();
+  for (let off = 50; off < Math.min(first.total, 600); off += 50) {
+    setLoading(true, `Načítám desky ${Math.min(off + 50, first.total)}/${first.total}`);
+    v.rows.push(...(await fetchVinyl(off, 50)).rows);
+    if (off === 50 || off + 50 >= Math.min(first.total, 600)) render();
+  }
+  render();
+}
+
+async function loadLps(){
+  setLoading(true, "Načítám Pet Shop…");
+  const first = await fetchLps(0, 50);
+  const lps = { ...first, rows: first.rows.slice() };
+  DATA.lps = lps; render();
+  for (let off = 50; off < Math.min(first.total, 400); off += 50) {
+    setLoading(true, `Načítám Pet Shop ${Math.min(off + 50, first.total)}/${first.total}`);
+    lps.rows.push(...(await fetchLps(off, 50)).rows);
+  }
+  render();
+}
+
+async function act(body, okMsg){
+  try { const r = await api("POST", null, body); toast(r.message || okMsg); await load(); }
+  catch (e) { toast("Nepovedlo se: " + (e?.message ?? e?.code ?? "chyba")); }
+}
+
+function keyPrompt(bad){
+  document.getElementById("boot")?.remove();
+  document.getElementById("err")?.remove();
+  const b = document.createElement("div"); b.className = "banner"; b.id = "err";
+  b.innerHTML = `<form id="f-key" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span>${bad ? "Přístupový klíč nesedí." : "Zadej přístupový klíč (dostal jsi ho v odkazu)."}</span><input id="k-in" type="password" autocomplete="off" style="flex:1;min-width:180px;padding:6px 8px"><button class="btn small" type="submit">Otevřít</button></form>`;
+  document.getElementById("main").prepend(b);
+  document.getElementById("f-key").onsubmit = (e) => { e.preventDefault(); const v = document.getElementById("k-in").value.trim().replace(/^.*#k=/, ""); if (!v) return; VKEY = v; try { localStorage.setItem("vinyl-key", v); } catch {} b.remove(); load(); };
+}
+
+// ---------- render ----------
+function tab(){ const h = (location.hash || "#desky").slice(1); return ["desky","zdroje"].includes(h) ? h : "desky"; }
+
+function render(){
+  if (!DATA) return;
+  const t = tab();
+  document.querySelectorAll("nav.tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === t ? "page" : "false"));
+  document.getElementById("c-vinyl").textContent = DATA.vinyl?.matched ?? "–";
+  document.getElementById("scanline").innerHTML =
+    `<span>Desky naposledy: <b>${esc(ago(DATA.vinyl?.last_scan))}</b></span><span>Hlídám <b>${(DATA.vinyl?.artists ?? []).filter((a) => a.a).length}</b> interpretů</span>`;
+  const main = document.getElementById("main");
+  document.getElementById("boot")?.remove();
+  const err = document.getElementById("err");
+  main.innerHTML = "";
+  if (err) main.append(err);
+  const wrap = document.createElement("div");
+  wrap.style.display = "contents";
+  wrap.innerHTML = t === "desky" ? viewVinyl() : viewSources();
+  main.append(wrap);
+  bind(t);
+}
+
+function kpis(){
+  const pf = DATA.portfolio ?? [];
+  const inv = pf.reduce((a, p) => a + p.buy * p.qty, 0), val = pf.reduce((a, p) => a + (p.market ?? p.buy) * p.qty, 0);
+  return `<section class="kpis" aria-label="Souhrn">
+    <div class="kpi"><span>Aktivní nabídky</span><b class="num">${DATA.total ?? "—"}</b><small>${DATA.sealed ?? "—"} zapečetěných</small></div>
+    <div class="kpi"><span>Pod tvým limitem</span><b class="num">${DATA.hits ?? "—"}</b><small>${DATA.hitsets ?? 0} setů z watchlistu</small></div>
+    <div class="kpi"><span>Nové z bazarů (24 h)</span><b class="num">${DATA.new24 ?? "—"}</b><small>Bazoš CZ/SK, OLX.pl, Vinted</small></div>
+    <div class="kpi"><span>Portfolio</span><b class="num">${pf.length ? fmt(val) : "—"}</b><small>${pf.length ? (val >= inv ? "+" : "") + ((val - inv) / inv * 100).toFixed(1).replace(".", ",") + " % od nákupu" : "zatím prázdné"}</small></div>
+  </section>`;
+}
+
+function dealRow(d){
+  const disc = d.discount_pct == null ? null : Number(d.discount_pct);
+  const dcls = disc == null ? "" : disc >= 20 ? "good" : disc >= 10 ? "mid" : disc < 0 ? "warn" : "";
+  const where = d.source === "E-shop" ? (d.shop ?? "e-shop") : `${d.source}${d.location ? " · " + d.location : ""}`;
+  const plNote = d.source === "OLX PL" ? ` · <span title="Odhad poštovného z Polska">+ ~${SHIP_PL} Kč doprava</span>` : "";
+  const link = d.url ? `<a class="btn small act" href="${esc(d.url)}" target="_blank" rel="noopener">Otevřít</a>` : "";
+  return `<div class="row">
+    <div class="tile">${esc(d.set_num)}</div>
+    <div class="info"><div class="title">${esc(d.name)}</div>
+      <div class="meta">${esc(where)}${plNote} · ${esc(COND[d.condition] ?? d.condition)} · ${esc(ago(d.first_seen))}</div>
+      ${d.source !== "E-shop" && d.title ? `<div class="meta" style="font-size:12px">„${esc(d.title)}“</div>` : ""}</div>
+    <div class="pills">${d.under_limit ? `<span class="pill limit">Pod limitem ${fmt(d.max_price_czk)}</span>` : ""}${disc != null ? `<span class="pill ${dcls}">${pct(disc)} vs. trh</span>` : ""}</div>
+    <div class="price num">${fmt(d.price_czk)}<small>trh ~${fmt(d.market_czk)}</small></div>
+    <div class="sc" style="display:flex;gap:10px;align-items:center"><div class="score ${scoreCls(Number(d.score))}" title="Investiční skóre 0–10">${String(d.score ?? "–").replace(".", ",")}<small>SKÓRE</small></div>${link}</div>
+  </div>`;
+}
+
+function deals_len(){ return (DATA.deals ?? []).length; }
+function viewDeals(){
+  const srcs = ["Bazoš","Bazoš SK","OLX PL","Vinted","E-shop","Briky"];
+  let list = (DATA.deals ?? []).filter((d) => state.src.has(d.source))
+    .filter((d) => !state.sealed || d.condition === "novy_zapeceteny")
+    .filter((d) => (d.discount_pct ?? -999) >= state.minDisc || state.minDisc <= -100)
+    .filter((d) => !state.underOnly || d.under_limit)
+    .filter((d) => !state.q || (d.set_num + " " + d.name + " " + (d.title ?? "")).toLowerCase().includes(state.q.toLowerCase()));
+  const sorters = { score: (a, b) => b.score - a.score, disc: (a, b) => (b.discount_pct ?? -999) - (a.discount_pct ?? -999), new: (a, b) => new Date(b.first_seen) - new Date(a.first_seen), price: (a, b) => a.price_czk - b.price_czk };
+  list.sort(sorters[state.sort]);
+  return `${kpis()}
+  <section class="panel" aria-labelledby="h-deals">
+    <h2 id="h-deals">Nejlepší nabídky</h2>
+    <div class="filters" style="margin-bottom:10px">
+      <div class="group" role="group" aria-label="Zdroje"><span>Zdroje</span>${srcs.map((s) => `<button type="button" class="chip" data-src="${esc(s)}" aria-pressed="${state.src.has(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="group" role="group" aria-label="Filtr"><button type="button" class="chip" id="f-sealed" aria-pressed="${state.sealed}">Jen zapečetěné</button><button type="button" class="chip" id="f-under" aria-pressed="${state.underOnly}">Jen pod limitem</button></div>
+      <div class="group"><label for="f-disc">Sleva vs. trh</label><select id="f-disc">${[[-100,"Vše"],[0,"0 %+"],[10,"10 %+"],[20,"20 %+"],[30,"30 %+"]].map(([v,l]) => `<option value="${v}" ${state.minDisc == v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="group"><label for="f-sort">Řadit</label><select id="f-sort">${[["score","Skóre"],["disc","Sleva"],["new","Nejnovější"],["price","Cena"]].map(([v,l]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="group"><label for="f-q">Hledat</label><input type="search" id="f-q" value="${esc(state.q)}" placeholder="číslo nebo název setu"></div>
+    </div>
+    <div class="list">${list.length ? list.slice(0, 150).map(dealRow).join("") : `<div class="empty">Žádná nabídka neodpovídá filtrům.</div>`}</div>
+    ${list.length > 150 ? `<p class="note">Zobrazeno 150 z ${list.length}. Zúži filtr.</p>` : ""}
+    ${DATA.partial ? `<p class="note">Zatím zobrazuji ${deals_len()} nejlepších nabídek z ${DATA.total}, zbytek se dotahuje…</p>` : ""}
+  </section>`;
+}
+
+function statusPill(s){
+  const d = daysTo(s.sale_end);
+  if (s.status === "Ukončeno" || (d != null && d < 0)) return `<span class="pill good">Ukončeno</span>`;
+  if (d != null && d <= 400) return `<span class="pill warn">Končí za ${d} dní</span>`;
+  return `<span class="pill">V prodeji${s.sale_end ? " do " + new Date(s.sale_end).toLocaleDateString("cs-CZ", {month:"numeric", year:"numeric"}) : ""}</span>`;
+}
+
+function spark(h){
+  if (!h || h.length < 2) return `<p class="note" style="margin:0">Cenová historie se buduje (${h?.length ?? 0} ${h?.length === 1 ? "bod" : "bodů"}).</p>`;
+  const w = 260, ht = 46, vals = h.map((x) => x[1]), mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
+  const pts = h.map((x, i) => [i / (h.length - 1) * (w - 8) + 4, ht - 6 - (x[1] - mn) / r * (ht - 12)]);
+  const line = pts.map((p) => p.join(",")).join(" ");
+  const last = pts[pts.length - 1];
+  return `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" role="img" aria-label="Vývoj tržní ceny od ${fmt(vals[0])} do ${fmt(vals[vals.length-1])}">
+    <polygon points="4,${ht} ${line} ${last[0]},${ht}" fill="var(--mid-bg)"/><polyline points="${line}" fill="none" stroke="var(--mid)" stroke-width="2"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="var(--mid)"/></svg>`;
+}
+
+function viewSets(){
+  const sets = [...(DATA.sets ?? [])].sort((a, b) => (daysTo(a.sale_end) ?? 9999) - (daysTo(b.sale_end) ?? 9999));
+  const names = ["Konec výroby","Řada/licence","Historie","Exkluzivita"];
+  return `<section aria-labelledby="h-sets"><h2 id="h-sets" style="font-size:24px;margin-bottom:12px">Sledované sety</h2><div class="sets">${sets.map((s) => {
+    const plCheaper = s.best_pl && s.best_cz && s.best_pl + SHIP_PL < s.best_cz * 0.92;
+    const offers = (DATA.deals ?? []).filter((d) => d.set_num === s.num).sort((a, b) => a.price_czk - b.price_czk);
+    return `<article class="setcard">
+      <header><div class="tile">${esc(s.num)}</div><div style="flex:1;min-width:0"><h3>${esc(s.name)}</h3><div class="meta">${esc(s.theme ?? "")}${s.pieces ? " · " + s.pieces.toLocaleString("cs-CZ") + " dílků" : ""}</div></div>${statusPill(s)}</header>
+      <div class="kv">
+        <div><span>Doporučená</span><b>${fmt(s.rrp)}</b></div>
+        <div><span>Trh (nový)</span><b>${fmt(s.market)}</b></div>
+        <div><span>Nejlevněji</span><b>${s.best ? fmt(s.best.price) : "—"}</b></div>
+        <div><span>Nejlevněji ČR/SK</span><b>${fmt(s.best_cz)}</b></div>
+        <div><span>Nejlevněji PL</span><b>${fmt(s.best_pl)}</b></div>
+        <div><span>Tvůj limit</span><b>${fmt(s.limit)}</b></div>
+      </div>
+      ${plCheaper ? `<span class="pill good" style="align-self:flex-start">V Polsku levněji o ~${fmt(s.best_cz - s.best_pl - SHIP_PL)} i s dopravou</span>` : ""}
+      <div class="bars">${(s.f ?? []).map((v, i) => `<div class="bar">${names[i]}<i><b style="width:${(v ?? 0) * 10}%"></b></i></div>`).join("")}</div>
+      ${spark(s.history)}
+      <details class="offers"><summary>${offers.length} nabídek</summary><div class="scroll"><table><thead><tr><th>Cena</th><th>Kde</th><th>Stav</th><th></th></tr></thead><tbody>
+        ${offers.slice(0, 25).map((o) => `<tr><td>${fmt(o.price_czk)}</td><td>${esc(o.source === "E-shop" ? o.shop : o.source + (o.location ? ", " + o.location : ""))}</td><td>${esc(COND[o.condition] ?? "")}</td><td>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">odkaz</a>` : ""}</td></tr>`).join("")}
+      </tbody></table></div></details>
+    </article>`; }).join("")}</div></section>`;
+}
+
+function viewWatch(){
+  const sets = (DATA.sets ?? []).filter((s) => s.limit);
+  return `<section class="panel" aria-labelledby="h-addw"><h2 id="h-addw">Přidat set ke sledování</h2>
+    <form class="inline" id="f-watch">
+      <div class="field"><label for="w-num">Číslo setu</label><input type="text" id="w-num" inputmode="numeric" placeholder="např. 75313" required></div>
+      <div class="field"><label for="w-lim">Upozornit pod (Kč)</label><input type="number" id="w-lim" min="100" step="50" placeholder="např. 19000" required></div>
+      <button class="btn primary" type="submit">Sledovat</button>
+    </form>
+    <p class="note">Nový set se do 6 hodin doplní o název, doporučenou cenu, konec výroby a ceny e-shopů. Bazary ho začnou hlídat hned.</p>
+  </section>
+  <section class="panel" aria-labelledby="h-w"><h2 id="h-w">Watchlist</h2><div class="scroll"><table>
+    <thead><tr><th>Set</th><th>Limit</th><th>Nejlevněji teď</th><th>Trh</th><th>Stav</th><th></th></tr></thead><tbody>
+    ${sets.map((s) => { const hit = s.best && s.best.price <= s.limit; return `<tr>
+      <td><b>${esc(s.num)}</b> ${esc(s.name)}<div class="meta">${statusPill(s)}</div></td>
+      <td><input type="number" aria-label="Limit pro ${esc(s.num)}" data-lim="${esc(s.num)}" value="${s.limit}" step="50" style="width:110px"></td>
+      <td>${s.best ? fmt(s.best.price) + `<div class="meta">${esc(s.best.source === "E-shop" ? s.best.shop : s.best.source)}</div>` : "—"}</td>
+      <td>${fmt(s.market)}</td>
+      <td>${hit ? `<span class="pill limit">Pod limitem!</span>` : `<span class="pill">Hlídám</span>`}</td>
+      <td><button class="btn small" type="button" data-unwatch="${esc(s.num)}">Přestat sledovat</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">Zatím nic nesleduješ.</td></tr>`}
+    </tbody></table></div></section>`;
+}
+
+function viewPortfolio(){
+  const pf = DATA.portfolio ?? [];
+  const inv = pf.reduce((a, p) => a + p.buy * p.qty, 0), val = pf.reduce((a, p) => a + (p.market ?? p.buy) * p.qty, 0);
+  return `<section class="kpis">
+      <div class="kpi"><span>Investováno</span><b class="num">${fmt(inv)}</b></div>
+      <div class="kpi"><span>Hodnota teď</span><b class="num">${fmt(val)}</b><small>podle tržní ceny nového kusu</small></div>
+      <div class="kpi"><span>Zisk</span><b class="num" style="color:${val >= inv ? "var(--good)" : "var(--warn)"}">${pf.length ? (val >= inv ? "+" : "") + fmt(val - inv) : "—"}</b></div>
+    </section>
+    <section class="panel" aria-labelledby="h-addp"><h2 id="h-addp">Zapsat nákup</h2>
+    <form class="inline" id="f-buy">
+      <div class="field"><label for="p-num">Číslo setu</label><input type="text" id="p-num" inputmode="numeric" placeholder="75382" required></div>
+      <div class="field"><label for="p-price">Cena za kus (Kč)</label><input type="number" id="p-price" min="1" placeholder="4099" required></div>
+      <div class="field"><label for="p-qty">Kusů</label><input type="number" id="p-qty" min="1" value="1" style="width:80px"></div>
+      <button class="btn primary" type="submit">Zapsat</button>
+    </form></section>
+    <section class="panel"><h2>Co máš doma</h2><div class="scroll"><table><thead><tr><th>Set</th><th>Kusů</th><th>Nákup</th><th>Hodnota</th><th>Zisk</th><th></th></tr></thead><tbody>
+    ${pf.map((p) => { const b = p.buy * p.qty, v = (p.market ?? p.buy) * p.qty, g = (v - b) / b * 100; return `<tr><td><b>${esc(p.num)}</b> ${esc(p.name)}<div class="meta">koupeno ${esc(new Date(p.bought_on).toLocaleDateString("cs-CZ"))}</div></td><td>${p.qty}</td><td>${fmt(b)}</td><td>${fmt(v)}</td><td><span class="pill ${g >= 0 ? "good" : "warn"}">${g >= 0 ? "+" : ""}${g.toFixed(1).replace(".", ",")} %</span></td><td><button class="btn small" type="button" data-delp="${p.id}">Smazat</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">Portfolio je prázdné. Zapiš první nákup výše nebo v Telegramu přes /koupil.</td></tr>`}
+    </tbody></table></div></section>`;
+}
+
+const GENRES = { rock: "Rock", cz: "Česká a slovenská", jazz: "Jazz, soul, funk, elektronika", "vlastní": "Přidané" };
+const vState = { mine: true, hot: false, lot: false, cheap: false, src: new Set(["Bazoš","Bazoš SK","OLX PL"]), genre: "", sort: "new", q: "" };
+function vinylRow(r){
+  const hotTag = /levná|levnější|první|test|podpis|japon|zapeč/;
+  const tags = (r.g ?? []).map((t) => `<span class="pill ${hotTag.test(t) ? "good" : ""}">${esc(t)}</span>`).join("");
+  const arts = (r.a ?? []).length ? `<div class="meta" style="font-size:12px">🎵 ${esc(r.a.join(", "))}</div>` : "";
+  const dc = r.dl ? `<div class="meta" style="font-size:12px">Discogs od <b>${fmt(r.dl)}</b>${r.dn ? ` (${r.dn} ks)` : ""}${r.p ? (r.p < r.dl ? ` · <span style="color:var(--good);font-weight:600">o ${Math.round((1 - r.p / r.dl) * 100)} % levněji</span>` : ` · o ${Math.round((r.p / r.dl - 1) * 100)} % dráž`) : ""} · <a href="${esc(r.du)}" target="_blank" rel="noopener" title="${esc(r.dt ?? "")}">ověřit na Discogs</a></div>` : "";
+  const plNote = r.s === "OLX PL" ? ` · <span title="Odhad poštovného z Polska">+ ~${SHIP_PL} Kč doprava</span>` : "";
+  return `<div class="row">
+    <div class="tile" aria-hidden="true" style="font-size:20px">${r.h ? "🔥" : r.lot ? "📦" : "💿"}</div>
+    <div class="info"><div class="title">${esc(r.t)}</div>
+      <div class="meta">${esc(r.s)}${r.l ? " · " + esc(r.l) : ""}${plNote} · ${esc(ago(r.f))}</div>${arts}${dc}</div>
+    <div class="pills">${tags}</div>
+    <div class="price num">${r.p != null ? fmt(r.p) : "dohodou"}<small>${r.n ? r.n + " LP" + (r.pp != null ? " · " + String(r.pp).replace(".", ",") + " Kč/LP" : "") : "&nbsp;"}</small></div>
+    <div class="sc"><a class="btn small act" href="${esc(r.u)}" target="_blank" rel="noopener">Otevřít</a></div>
+  </div>`;
+}
+function viewVinyl(){
+  const V = DATA.vinyl;
+  if (!V) return `<section class="panel"><h2>LP desky</h2><p class="note">Načítám inzeráty…</p></section>`;
+  const cfg = V.cfg ?? {};
+  let list = V.rows.filter((r) => vState.src.has(r.s))
+    .filter((r) => !vState.mine || (r.a ?? []).length)
+    .filter((r) => !vState.hot || r.h)
+    .filter((r) => !vState.lot || r.lot)
+    .filter((r) => !vState.cheap || (r.dr != null && r.dr <= Number(cfg.vinyl_discogs_ratio ?? 0.6)))
+    .filter((r) => !vState.genre || (r.gr ?? []).includes(vState.genre))
+    .filter((r) => !vState.q || (r.t + " " + (r.l ?? "") + " " + (r.a ?? []).join(" ")).toLowerCase().includes(vState.q.toLowerCase()));
+  const sorters = { new: (a, b) => new Date(b.f) - new Date(a.f), price: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9), ppl: (a, b) => (a.pp ?? 1e9) - (b.pp ?? 1e9) };
+  list.sort(sorters[vState.sort]);
+  const arts = (V.artists ?? []);
+  const byG = {};
+  for (const a of arts) (byG[a.g] ??= []).push(a);
+  return `<section class="kpis" aria-label="Souhrn desek">
+      <div class="kpi"><span>Desky tvých interpretů</span><b class="num">${V.matched}</b><small>z ${V.total} inzerátů s deskami</small></div>
+      <div class="kpi"><span>🔥 Zajímavé</span><b class="num">${V.hot}</b><small>vzácná vydání, levné sbírky</small></div>
+      <div class="kpi"><span>Levnější než Discogs</span><b class="num">${V.cheap ?? 0}</b><small>porovnáno ${V.checked ?? 0} desek</small></div>
+      <div class="kpi"><span>📦 Sbírky</span><b class="num">${V.lots}</b><small>balíky a celé sbírky</small></div>
+      <div class="kpi"><span>Nové za 24 h</span><b class="num">${V.new24}</b><small>poslední kontrola ${esc(ago(V.last_scan))}</small></div>
+    </section>
+    <section class="panel" aria-labelledby="h-vin">
+    <h2 id="h-vin">LP desky – inzeráty</h2>
+    <div class="filters" style="margin-bottom:10px">
+      <div class="group" role="group" aria-label="Zdroje"><span>Zdroje</span>${["Bazoš","Bazoš SK","OLX PL"].map((s) => `<button type="button" class="chip" data-vsrc="${esc(s)}" aria-pressed="${vState.src.has(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="group" role="group" aria-label="Filtr"><button type="button" class="chip" id="v-mine" aria-pressed="${vState.mine}">Jen moji interpreti</button><button type="button" class="chip" id="v-hot" aria-pressed="${vState.hot}">Jen 🔥</button><button type="button" class="chip" id="v-lot" aria-pressed="${vState.lot}">Jen sbírky</button><button type="button" class="chip" id="v-cheap" aria-pressed="${vState.cheap}">Levnější než Discogs</button></div>
+      <div class="group"><label for="v-genre">Žánr</label><select id="v-genre"><option value="">Vše</option>${Object.entries(GENRES).map(([k, l]) => `<option value="${k}" ${vState.genre === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="group"><label for="v-sort">Řadit</label><select id="v-sort">${[["new","Nejnovější"],["price","Cena"],["ppl","Cena za desku"]].map(([v,l]) => `<option value="${v}" ${vState.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="group"><label for="v-q">Hledat</label><input type="search" id="v-q" value="${esc(vState.q)}" placeholder="interpret, album, město"></div>
+    </div>
+    <div class="list">${list.length ? list.slice(0, 150).map(vinylRow).join("") : `<div class="empty">Nic neodpovídá filtrům.${vState.mine ? " Zkus vypnout „Jen moji interpreti“." : ""}</div>`}</div>
+    ${list.length > 150 ? `<p class="note">Zobrazeno 150 z ${list.length}. Zúži filtr.</p>` : ""}
+    <p class="note">Bazoš CZ/SK (kategorie nahrávky) a OLX.pl kontroluji každých 30 minut, souhrn na Telegram chodí v 7:40 a 18:40. Párování podle jména interpreta je tip k prověření – vydání a stav vždy ověř v inzerátu.</p>
+  </section>
+  <section class="panel" aria-labelledby="h-arts"><h2 id="h-arts">Hlídaní interpreti (${arts.filter((a) => a.a).length})</h2>
+    <form class="inline" id="f-art">
+      <div class="field"><label for="art-n">Interpret nebo kapela</label><input type="text" id="art-n" maxlength="80" placeholder="např. Led Zeppelin" required></div>
+      <div class="field"><label for="art-l">🔥 pod (Kč, nepovinné)</label><input type="number" id="art-l" min="0" step="50" style="width:130px"></div>
+      <button class="btn primary" type="submit">Hlídat</button>
+    </form>
+    ${Object.entries(byG).map(([g, l]) => `<h3 style="margin:14px 0 6px;font-size:15px">${esc(GENRES[g] ?? g)}</h3><div class="pills" style="justify-content:flex-start">${l.map((a) => `<span class="pill ${a.a ? "" : "warn"}" style="display:inline-flex;gap:6px;align-items:center">${esc(a.n)}${a.m ? " · do " + fmt(a.m) : ""}<button type="button" class="btn small" style="padding:0 6px;min-height:0" data-art="${esc(a.n)}" data-on="${a.a ? "0" : "1"}" aria-label="${a.a ? "Přestat hlídat" : "Znovu hlídat"} ${esc(a.n)}">${a.a ? "×" : "+"}</button></span>`).join("")}</div>`).join("")}
+  </section>
+  <section class="panel" aria-labelledby="h-val"><h2 id="h-val">Upozornění na desky</h2>
+    <form class="inline" id="f-vin">
+      <div class="field"><label for="v-mode">Posílat</label><select id="v-mode"><option value="match" ${(cfg.vinyl_alert_mode ?? "match") === "match" ? "selected" : ""}>Desky mých interpretů + 🔥</option><option value="hot" ${cfg.vinyl_alert_mode === "hot" ? "selected" : ""}>Jen 🔥</option><option value="off" ${cfg.vinyl_alert_mode === "off" ? "selected" : ""}>Nic (jen appka)</option></select></div>
+      <div class="field"><label for="v-max">Desky interpretů do (Kč)</label><input type="number" id="v-max" min="0" step="100" value="${esc(cfg.vinyl_alert_max ?? 3000)}" style="width:120px"></div>
+      <div class="field"><label for="v-ppl">Levná sbírka do (Kč/LP)</label><input type="number" id="v-ppl" min="1" max="500" value="${esc(cfg.vinyl_alert_lot_ppl ?? 40)}" style="width:110px"></div>
+      <div class="field"><label for="v-min">Sbírka aspoň (LP)</label><input type="number" id="v-min" min="2" max="1000" value="${esc(cfg.vinyl_alert_lot_min ?? 15)}" style="width:100px"></div>
+      <button class="btn primary" type="submit">Uložit</button>
+    </form></section>`;
+}
+
+const lpsState = { hot: false, src: new Set(["Bazoš","Bazoš SK","OLX PL","Vinted"]), sort: "new", q: "", tag: "" };
+function lpsRow(r){
+  const tags = (r.g ?? []).map((t) => `<span class="pill ${/levný|doga|kolie|jezevčík|kokr|buldo|krátko|siam|Kenner|exkluz/.test(t) ? "good" : ""}">${esc(t)}</span>`).join("");
+  const plNote = r.s === "OLX PL" ? ` · <span title="Odhad poštovného z Polska">+ ~${SHIP_PL} Kč doprava</span>` : "";
+  return `<div class="row">
+    <div class="tile" aria-hidden="true" style="font-size:20px">${r.h ? "🔥" : "🐾"}</div>
+    <div class="info"><div class="title">${esc(r.t)}</div>
+      <div class="meta">${esc(r.s)}${r.l ? " · " + esc(r.l) : ""}${plNote} · ${esc(ago(r.f))}</div></div>
+    <div class="pills">${tags}</div>
+    <div class="price num">${r.p != null ? fmt(r.p) : "dohodou"}<small>${r.n ? r.n + " ks" + (r.pp != null ? " · " + String(r.pp).replace(".", ",") + " Kč/ks" : "") : "&nbsp;"}</small></div>
+    <div class="sc"><a class="btn small act" href="${esc(r.u)}" target="_blank" rel="noopener">Otevřít</a></div>
+  </div>`;
+}
+function viewLps(){
+  const L = DATA.lps;
+  if (!L) return `<section class="panel"><h2>Littlest Pet Shop</h2><p class="note">Načítám inzeráty…</p></section>`;
+  const cfg = L.cfg ?? {};
+  const allTags = [...new Set(L.rows.flatMap((r) => r.g ?? []).map((t) => t.startsWith("levný balík") ? "levný balík" : t))];
+  let list = L.rows.filter((r) => lpsState.src.has(r.s))
+    .filter((r) => !lpsState.hot || r.h)
+    .filter((r) => !lpsState.tag || (r.g ?? []).some((t) => t.startsWith(lpsState.tag)))
+    .filter((r) => !lpsState.q || (r.t + " " + (r.l ?? "")).toLowerCase().includes(lpsState.q.toLowerCase()));
+  const sorters = { new: (a, b) => new Date(b.f) - new Date(a.f), price: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9), ppp: (a, b) => (a.pp ?? 1e9) - (b.pp ?? 1e9) };
+  list.sort(sorters[lpsState.sort]);
+  return `<section class="kpis" aria-label="Souhrn Pet Shop">
+      <div class="kpi"><span>Aktivní inzeráty</span><b class="num">${L.total}</b><small>Bazoš CZ/SK, OLX.pl</small></div>
+      <div class="kpi"><span>🔥 Zajímavé</span><b class="num">${L.hot}</b><small>vzácné formy, exkluzivní, levné balíky</small></div>
+      <div class="kpi"><span>Nové za 24 h</span><b class="num">${L.new24}</b><small>poslední kontrola ${esc(ago(L.last_scan))}</small></div>
+    </section>
+    <section class="panel" aria-labelledby="h-lps">
+    <h2 id="h-lps">Littlest Pet Shop – inzeráty</h2>
+    <div class="filters" style="margin-bottom:10px">
+      <div class="group" role="group" aria-label="Zdroje"><span>Zdroje</span>${["Bazoš","Bazoš SK","OLX PL"].map((s) => `<button type="button" class="chip" data-lsrc="${esc(s)}" aria-pressed="${lpsState.src.has(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="group"><button type="button" class="chip" id="l-hot" aria-pressed="${lpsState.hot}">Jen 🔥 zajímavé</button></div>
+      <div class="group"><label for="l-tag">Typ</label><select id="l-tag"><option value="">Vše</option>${allTags.map((t) => `<option value="${esc(t)}" ${lpsState.tag === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+      <div class="group"><label for="l-sort">Řadit</label><select id="l-sort">${[["new","Nejnovější"],["price","Cena"],["ppp","Cena za kus"]].map(([v,l]) => `<option value="${v}" ${lpsState.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="group"><label for="l-q">Hledat</label><input type="search" id="l-q" value="${esc(lpsState.q)}" placeholder="např. doga, kočka, Ostrava"></div>
+    </div>
+    <div class="list">${list.length ? list.slice(0, 150).map(lpsRow).join("") : `<div class="empty">Nic neodpovídá filtrům.</div>`}</div>
+    ${list.length > 150 ? `<p class="note">Zobrazeno 150 z ${list.length}. Zúži filtr.</p>` : ""}
+    <p class="note">Vinted procházím na požádání („projdi Vinted“). Pravost vždy ověř: originál má ražbu Hasbro a číslo figurky.</p>
+  </section>
+  <section class="panel" aria-labelledby="h-lal"><h2 id="h-lal">Upozornění na Pet Shop</h2>
+    <p class="note">Kontrola každých 20 minut. 🔥 označím vzácné formy (doga, kolie, jezevčík, kokršpaněl, buldoček, krátkosrstá a siamská kočka), Kenner/vintage, exkluzivní kusy a balíky pod hranicí ceny za kus.</p>
+    <form class="inline" id="f-lps">
+      <div class="field"><label for="l-ppp">Levný balík do (Kč/ks)</label><input type="number" id="l-ppp" min="1" max="500" value="${esc(cfg.lps_alert_ppp ?? 30)}" style="width:110px"></div>
+      <div class="field"><label for="l-all">Posílat</label><select id="l-all"><option value="true" ${cfg.lps_alert_all !== "false" ? "selected" : ""}>Všechny nové inzeráty</option><option value="false" ${cfg.lps_alert_all === "false" ? "selected" : ""}>Jen 🔥 zajímavé</option></select></div>
+      <div class="field"><label for="l-max">Ostatní jen do (Kč)</label><input type="number" id="l-max" min="0" step="100" value="${esc(cfg.lps_alert_max ?? 2000)}" style="width:110px"></div>
+      <button class="btn primary" type="submit">Uložit</button>
+    </form></section>`;
+}
+
+function viewSources(){
+  const on = [
+    ["Bazoš CZ", "Kategorie „DVD, CD, MC, LP“ – vybírám jen vinyly. Každých 30 minut."],
+    ["Bazoš SK", "Stejná kategorie na slovenském Bazoši, ceny v eurech převádím kurzem ČNB."],
+    ["OLX.pl", "Hledání „winyl“, „płyty winylowe“ a „vinyl“, nejnovější inzeráty. Ceny v PLN převádím kurzem ČNB."],
+    ["Vinted", "Procházím přes tvůj prohlížeč, když mi napíšeš „projdi Vinted“."],
+  ];
+  const off = [
+    ["Aukro", "V pravidlech webu výslovně zakazuje boty od Anthropicu."],
+    ["Sbazar", "Pravidla webu zakazují automatické čtení."],
+    ["Discogs", "Ceny desek jdou legálně přes oficiální API – stačí tvůj osobní token (Discogs → Nastavení → Developers)."],
+  ];
+  return `<section aria-labelledby="h-src"><h2 id="h-src" style="font-size:24px;margin-bottom:12px">Zdroje</h2>
+    <div class="srcgrid">${on.map(([n, d]) => `<div class="src"><h3><span><span class="dot ${/pozastaveno/.test(n) ? "off" : "on"}"></span>${esc(n)}</span></h3><p class="note" style="margin:6px 0 0">${esc(d)}</p></div>`).join("")}
+    ${off.map(([n, d]) => `<div class="src"><h3><span><span class="dot off"></span>${esc(n)}</span><span class="pill">nesbírám</span></h3><p class="note" style="margin:6px 0 0">${esc(d)}</p></div>`).join("")}</div>
+    <p class="note">Upozornění na Telegram nastavíš v záložce Desky.</p></section>`;
+}
+
+// ---------- events ----------
+const numOk = (s) => /^\d{4,6}$/.test(s);
+function bind(t){
+  if (t === "nabidky"){
+    document.querySelectorAll("[data-src]").forEach((b) => b.onclick = () => { const s = b.dataset.src; state.src.has(s) ? state.src.delete(s) : state.src.add(s); render(); });
+    document.getElementById("f-sealed").onclick = () => { state.sealed = !state.sealed; render(); };
+    document.getElementById("f-under").onclick = () => { state.underOnly = !state.underOnly; render(); };
+    document.getElementById("f-disc").onchange = (e) => { state.minDisc = Number(e.target.value); render(); };
+    document.getElementById("f-sort").onchange = (e) => { state.sort = e.target.value; render(); };
+    const q = document.getElementById("f-q");
+    q.oninput = (e) => { state.q = e.target.value; clearTimeout(q._t); q._t = setTimeout(() => { render(); const n = document.getElementById("f-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+  }
+  if (t === "watchlist"){
+    document.getElementById("f-watch").onsubmit = (e) => { e.preventDefault();
+      const num = document.getElementById("w-num").value.trim(), lim = parseInt(document.getElementById("w-lim").value, 10);
+      if (!numOk(num) || !(lim > 0)) return toast("Zadej číslo setu (4–6 číslic) a limit v Kč.");
+      act(`insert into public.lego_sets(num,name) values ('${num}','Set ${num} (doplním)') on conflict (num) do nothing; insert into public.lego_watchlist(set_num,max_price_czk) values ('${num}',${lim}) on conflict (set_num) do update set max_price_czk = excluded.max_price_czk;`, `Sleduji ${num} pod ${fmt(lim)}.`);
+    };
+    document.querySelectorAll("[data-unwatch]").forEach((b) => b.onclick = () => { const n = b.dataset.unwatch; if (numOk(n)) act(`delete from public.lego_watchlist where set_num = '${n}';`, `Set ${n} už nesleduji.`); });
+    document.querySelectorAll("[data-lim]").forEach((i) => i.onchange = () => { const n = i.dataset.lim, v = parseInt(i.value, 10); if (numOk(n) && v > 0) act(`update public.lego_watchlist set max_price_czk = ${v} where set_num = '${n}'; update public.lego_offers set notified = false where set_num = '${n}' and active and price_czk <= ${v};`, `Limit pro ${n} je ${fmt(v)}.`); });
+  }
+  if (t === "portfolio"){
+    document.getElementById("f-buy").onsubmit = (e) => { e.preventDefault();
+      const num = document.getElementById("p-num").value.trim(), p = parseInt(document.getElementById("p-price").value, 10), q = Math.max(1, parseInt(document.getElementById("p-qty").value, 10) || 1);
+      if (!numOk(num) || !(p > 0)) return toast("Zadej číslo setu a cenu.");
+      act(`insert into public.lego_sets(num,name) values ('${num}','Set ${num} (doplním)') on conflict (num) do nothing; insert into public.lego_portfolio(set_num,buy_price_czk,qty) values ('${num}',${p},${q});`, `Zapsáno: ${num} za ${fmt(p)}.`);
+    };
+    document.querySelectorAll("[data-delp]").forEach((b) => b.onclick = () => { const id = parseInt(b.dataset.delp, 10); if (id > 0) act(`delete from public.lego_portfolio where id = ${id};`, "Nákup smazán."); });
+  }
+  if (t === "desky"){
+    document.querySelectorAll("[data-vsrc]").forEach((b) => b.onclick = () => { const s = b.dataset.vsrc; vState.src.has(s) ? vState.src.delete(s) : vState.src.add(s); render(); });
+    for (const [id, k] of [["v-mine","mine"],["v-hot","hot"],["v-lot","lot"],["v-cheap","cheap"]]) { const b = document.getElementById(id); if (b) b.onclick = () => { vState[k] = !vState[k]; render(); }; }
+    const g = document.getElementById("v-genre"); if (g) g.onchange = (e) => { vState.genre = e.target.value; render(); };
+    const so = document.getElementById("v-sort"); if (so) so.onchange = (e) => { vState.sort = e.target.value; render(); };
+    const q = document.getElementById("v-q");
+    if (q) q.oninput = (e) => { vState.q = e.target.value; clearTimeout(q._t); q._t = setTimeout(() => { render(); const n = document.getElementById("v-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+    const sq = (x) => String(x).replace(/'/g, "''");
+    const fa = document.getElementById("f-art");
+    if (fa) fa.onsubmit = (e) => { e.preventDefault();
+      const n = document.getElementById("art-n").value.trim().slice(0, 80), l = parseInt(document.getElementById("art-l").value, 10);
+      if (n.length < 2) return toast("Napiš jméno interpreta.");
+      const lim = l > 0 ? l : "null";
+      act({ action: "artist_add", name: n, limit: l > 0 ? l : null }, `Hlídám ${n}. Projeví se při další kontrole.`);
+    };
+    document.querySelectorAll("[data-art]").forEach((b) => b.onclick = () => {
+      const n = b.dataset.art, on = b.dataset.on === "1";
+      act({ action: "artist_toggle", name: n, active: on }, on ? `${n} znovu hlídám.` : `${n} už nehlídám.`);
+    });
+    const fv = document.getElementById("f-vin");
+    if (fv) fv.onsubmit = (e) => { e.preventDefault();
+      const mode = ["match","hot","off"].includes(document.getElementById("v-mode").value) ? document.getElementById("v-mode").value : "match";
+      const mx = Math.max(0, parseInt(document.getElementById("v-max").value, 10) || 0);
+      const ppl = Math.max(1, Math.min(500, parseInt(document.getElementById("v-ppl").value, 10) || 40));
+      const mn = Math.max(2, Math.min(1000, parseInt(document.getElementById("v-min").value, 10) || 15));
+      act({ action: "settings", mode, max: mx, ppl, min: mn, ratio: +(DATA?.vinyl?.cfg?.vinyl_discogs_ratio ?? 0.6) }, "Upozornění na desky uložena.");
+    };
+  }
+  if (t === "lps"){
+    document.querySelectorAll("[data-lsrc]").forEach((b) => b.onclick = () => { const s = b.dataset.lsrc; lpsState.src.has(s) ? lpsState.src.delete(s) : lpsState.src.add(s); render(); });
+    document.getElementById("l-hot")?.addEventListener("click", () => { lpsState.hot = !lpsState.hot; render(); });
+    const lt = document.getElementById("l-tag"); if (lt) lt.onchange = (e) => { lpsState.tag = e.target.value; render(); };
+    const ls = document.getElementById("l-sort"); if (ls) ls.onchange = (e) => { lpsState.sort = e.target.value; render(); };
+    const q = document.getElementById("l-q");
+    if (q) q.oninput = (e) => { lpsState.q = e.target.value; clearTimeout(q._t); q._t = setTimeout(() => { render(); const n = document.getElementById("l-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+    const f = document.getElementById("f-lps");
+    if (f) f.onsubmit = (e) => { e.preventDefault();
+      const ppp = Math.max(1, Math.min(500, parseInt(document.getElementById("l-ppp").value, 10) || 30));
+      const all = document.getElementById("l-all").value === "false" ? "false" : "true";
+      const mx = Math.max(0, parseInt(document.getElementById("l-max").value, 10) || 0);
+      act(`insert into public.lego_settings(key,value) values ('lps_alert_ppp','${ppp}'),('lps_alert_all','${all}'),('lps_alert_max','${mx}') on conflict (key) do update set value = excluded.value;`, "Upozornění na Pet Shop uložena.");
+    };
+  }
+}
+
+window.addEventListener("hashchange", render);
+document.getElementById("refresh").addEventListener("click", () => load());
+
+// okamžitě ukázat poslední známá data, pak načíst čerstvá
+try { const c = localStorage.getItem("vinyl-cache1"); if (c) { DATA = JSON.parse(c); render(); } } catch {}
+
+(async () => {
+  if (!VKEY) { document.getElementById("boot")?.remove(); keyPrompt(false); return; }
+  await load();
+  setInterval(() => { if (!document.hidden) load(); }, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
