@@ -505,7 +505,7 @@ function viewPortfolio(){
 }
 
 const GENRES = { rock: "Rock", cz: "Česká a slovenská", jazz: "Jazz, soul, funk, elektronika", "vlastní": "Přidané" };
-const vState = { view: "mine", src: new Set(["Bazoš","Bazoš SK","OLX PL"]), genre: "", sort: "new", q: "" };
+const vState = { view: "mine", off: new Set(), genre: "", sort: "new", q: "" };
 function vinylRow(r){
   const hotTag = /levná|levnější|první|test|podpis|japon|zapeč/;
   const tags = (r.g ?? []).map((t) => `<span class="pill ${hotTag.test(t) ? "good" : ""}">${esc(t)}</span>`).join("");
@@ -534,9 +534,11 @@ function viewVinyl(){
     new:   { label: "Nové za 24 h", ico: "🆕", test: (r) => new Date(r.f) >= dayAgo, n: V.new24, sub: `kontrola ${ago(V.last_scan)}` },
     all:   { label: "Všechno", ico: "💿", test: () => true, n: V.total, sub: "bez filtru" },
   };
-  if (V.rows.length >= V.total) for (const k in VIEWS) VIEWS[k].n = V.rows.filter(VIEWS[k].test).length;
+  if (V.rows.length >= V.total) for (const k in VIEWS) VIEWS[k].n = V.rows.filter((r) => !vState.off.has(r.s) && VIEWS[k].test(r)).length;
   const VW = VIEWS[vState.view] ?? VIEWS.mine;
-  let list = V.rows.filter((r) => vState.src.has(r.s))
+  const ORDER = ["Bazoš","Bazoš SK","OLX PL"];
+  const SRCS = [...new Set(V.rows.map((r) => r.s))].sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99) || a.localeCompare(b, "cs"));
+  let list = V.rows.filter((r) => !vState.off.has(r.s))
     .filter(VW.test)
     .filter((r) => !vState.genre || (r.gr ?? []).includes(vState.genre))
     .filter((r) => !vState.q || (r.t + " " + (r.l ?? "") + " " + (r.a ?? []).join(" ")).toLowerCase().includes(vState.q.toLowerCase()));
@@ -551,7 +553,7 @@ function viewVinyl(){
     <section class="panel" aria-labelledby="h-vin" id="p-vin">
     <div class="viewhead"><h2 id="h-vin">${VW.ico} ${esc(VW.label)}</h2><p class="note">${list.length} ${list.length === 1 ? "inzerát" : list.length < 5 && list.length > 0 ? "inzeráty" : "inzerátů"}${V.rows.length < V.total ? ` · načítám zbytek (${V.rows.length}/${V.total})` : ""}</p></div>
     <div class="filters" style="margin-bottom:10px">
-      <div class="group" role="group" aria-label="Zdroje"><span>Zdroje</span>${["Bazoš","Bazoš SK","OLX PL"].map((s) => `<button type="button" class="chip" data-vsrc="${esc(s)}" aria-pressed="${vState.src.has(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="group" role="group" aria-label="Zdroje"><span>Zdroje</span>${SRCS.map((s) => `<button type="button" class="chip" data-vsrc="${esc(s)}" aria-pressed="${!vState.off.has(s)}">${esc(s)}</button>`).join("")}</div>
       <div class="group"><label for="v-genre">Žánr</label><select id="v-genre"><option value="">Vše</option>${Object.entries(GENRES).map(([k, l]) => `<option value="${k}" ${vState.genre === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
       <div class="group"><label for="v-sort">Řadit</label><select id="v-sort">${[["new","Nejnovější"],["price","Cena"],["ppl","Cena za desku"]].map(([v,l]) => `<option value="${v}" ${vState.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="group"><label for="v-q">Hledat</label><input type="search" id="v-q" value="${esc(vState.q)}" placeholder="interpret, album, město"></div>
@@ -678,7 +680,7 @@ function bind(t){
     document.querySelectorAll("[data-delp]").forEach((b) => b.onclick = () => { const id = parseInt(b.dataset.delp, 10); if (id > 0) act(`delete from public.lego_portfolio where id = ${id};`, "Nákup smazán."); });
   }
   if (t === "desky"){
-    document.querySelectorAll("[data-vsrc]").forEach((b) => b.onclick = () => { const s = b.dataset.vsrc; vState.src.has(s) ? vState.src.delete(s) : vState.src.add(s); render(); });
+    document.querySelectorAll("[data-vsrc]").forEach((b) => b.onclick = () => { const s = b.dataset.vsrc; vState.off.has(s) ? vState.off.delete(s) : vState.off.add(s); render(); });
     document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
       const k = b.dataset.view; vState.view = vState.view === k && k !== "mine" ? "mine" : k; render();
       if (window.innerWidth < 900) document.getElementById("p-vin")?.scrollIntoView({ behavior: "smooth", block: "start" });
